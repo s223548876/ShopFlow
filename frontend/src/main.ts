@@ -1,7 +1,6 @@
 import { createPinia } from 'pinia'
 import { createApp } from 'vue'
-import { ElMessage } from 'element-plus'
-import 'element-plus/dist/index.css'
+import { toast } from 'vue-sonner'
 
 import App from './App.vue'
 import { configureApiClient } from './api/client'
@@ -26,7 +25,7 @@ configureApiClient({
     }
   },
   onAccessDenied: () => {
-    ElMessage.error('沒有權限執行此操作')
+    toast.error('沒有權限執行此操作')
   },
 })
 

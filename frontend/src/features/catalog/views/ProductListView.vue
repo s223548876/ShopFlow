@@ -1,16 +1,13 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
-import {
-  ElAlert,
-  ElButton,
-  ElEmpty,
-  ElInput,
-  ElOption,
-  ElPagination,
-  ElSelect,
-  ElSkeleton,
-} from 'element-plus'
+import { computed, onMounted, ref } from 'vue'
 
+import AppAlert from '@/components/app/AppAlert.vue'
+import AppPagination from '@/components/app/AppPagination.vue'
+import AppSelect from '@/components/app/AppSelect.vue'
+import AppSkeletonRows from '@/components/app/AppSkeletonRows.vue'
+import { Button } from '@/components/ui/button'
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '@/components/ui/empty'
+import { Input } from '@/components/ui/input'
 import { apiErrorMessage } from '../../../api/errors'
 import type { PageResponse } from '../../../api/types'
 import { formatAmount } from '../../../lib/format'
@@ -39,6 +36,18 @@ const sortOptions: Array<{ label: string; value: ProductSort }> = [
   { label: '價格低至高', value: 'price,asc' },
   { label: '價格高至低', value: 'price,desc' },
 ]
+
+const categoryValue = computed({
+  get: () => categoryId.value?.toString() ?? 'all',
+  set: (value: string) => {
+    categoryId.value = value === 'all' ? undefined : Number(value)
+  },
+})
+
+const categoryOptions = computed(() => [
+  { label: '全部分類', value: 'all' },
+  ...categories.value.map((category) => ({ label: category.name, value: String(category.id) })),
+])
 
 async function loadCategories(): Promise<void> {
   try {
@@ -92,18 +101,19 @@ onMounted(async () => {
     </div>
 
     <form class="filter-bar" @submit.prevent="applyFilters">
-      <el-input v-model="search" clearable placeholder="搜尋商品名稱或描述" aria-label="搜尋商品" />
-      <el-select v-model="categoryId" clearable placeholder="全部分類" aria-label="商品分類">
-        <el-option v-for="category in categories" :key="category.id" :label="category.name" :value="category.id" />
-      </el-select>
-      <el-select v-model="sort" aria-label="商品排序">
-        <el-option v-for="option in sortOptions" :key="option.value" :label="option.label" :value="option.value" />
-      </el-select>
-      <el-button type="primary" native-type="submit">套用</el-button>
+      <Input v-model="search" placeholder="搜尋商品名稱或描述" aria-label="搜尋商品" />
+      <AppSelect
+        v-model="categoryValue"
+        label="商品分類"
+        placeholder="全部分類"
+        :options="categoryOptions"
+      />
+      <AppSelect v-model="sort" label="商品排序" placeholder="商品排序" :options="sortOptions" />
+      <Button type="submit">套用</Button>
     </form>
 
-    <el-alert v-if="message" :title="message" type="error" :closable="false" show-icon />
-    <el-skeleton v-if="loading" :rows="5" animated />
+    <AppAlert :message="message" />
+    <AppSkeletonRows v-if="loading" :rows="5" />
     <div v-else class="product-grid" aria-live="polite">
       <article v-for="product in products?.content ?? []" :key="product.id" class="product-card">
         <p class="product-category">{{ product.category.name }}</p>
@@ -114,18 +124,19 @@ onMounted(async () => {
         </p>
         <RouterLink class="secondary-link" :to="`/products/${product.id}`">查看詳情</RouterLink>
       </article>
-      <el-empty v-if="products?.content.length === 0" description="找不到符合條件的商品" />
+      <Empty v-if="products?.content.length === 0" class="col-span-full">
+        <EmptyHeader>
+          <EmptyTitle>找不到符合條件的商品</EmptyTitle>
+          <EmptyDescription>試著調整搜尋、分類或排序條件。</EmptyDescription>
+        </EmptyHeader>
+      </Empty>
     </div>
 
-    <el-pagination
+    <AppPagination
       v-if="products && products.totalElements > products.size"
-      class="pagination"
-      background
-      layout="prev, pager, next"
       :current-page="products.page + 1"
-      :page-size="products.size"
-      :total="products.totalElements"
-      @current-change="changePage"
+      :total-pages="products.totalPages"
+      @change="changePage"
     />
   </section>
 </template>

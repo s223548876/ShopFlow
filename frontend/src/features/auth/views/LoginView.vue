@@ -1,8 +1,11 @@
 <script setup lang="ts">
 import { reactive, ref } from 'vue'
-import { ElAlert, ElButton, ElForm, ElFormItem, ElInput } from 'element-plus'
 import { useRoute, useRouter } from 'vue-router'
 
+import AppAlert from '@/components/app/AppAlert.vue'
+import AppFormField from '@/components/app/AppFormField.vue'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
 import { apiErrorMessage, fieldErrors } from '../../../api/errors'
 import { safeRedirect } from '../jwt'
 import { useAuthStore } from '../store'
@@ -35,30 +38,28 @@ async function submit(): Promise<void> {
   <section class="form-card" aria-labelledby="login-title">
     <p class="eyebrow">Customer access</p>
     <h1 id="login-title">登入</h1>
-    <el-alert
+    <AppAlert
       v-if="route.query.registered === '1'"
-      title="註冊完成，請登入"
-      type="success"
-      :closable="false"
-      show-icon
+      message="註冊完成，請登入"
+      variant="default"
     />
-    <el-alert v-if="message" :title="message" type="error" :closable="false" show-icon />
-    <el-form :model="form" label-position="top" @keyup.enter="submit">
-      <el-form-item label="Email" :error="errors.email">
-        <el-input v-model="form.email" type="email" autocomplete="email" maxlength="254" />
-      </el-form-item>
-      <el-form-item label="密碼" :error="errors.password">
-        <el-input
+    <AppAlert :message="message" />
+    <form @submit.prevent="submit">
+      <AppFormField label="Email" input-id="login-email" :error="errors.email">
+        <Input id="login-email" v-model="form.email" type="email" autocomplete="email" maxlength="254" />
+      </AppFormField>
+      <AppFormField label="密碼" input-id="login-password" :error="errors.password">
+        <Input
+          id="login-password"
           v-model="form.password"
           type="password"
           autocomplete="current-password"
           minlength="8"
           maxlength="72"
-          show-password
         />
-      </el-form-item>
-      <el-button type="primary" :loading="loading" @click="submit">登入</el-button>
-    </el-form>
+      </AppFormField>
+      <Button type="submit" :disabled="loading">{{ loading ? '登入中' : '登入' }}</Button>
+    </form>
     <p class="form-footer">還沒有帳號？<RouterLink to="/register">前往註冊</RouterLink></p>
   </section>
 </template>

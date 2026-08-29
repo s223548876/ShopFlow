@@ -1,28 +1,45 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
-import {
-  ElAlert,
-  ElButton,
-  ElDialog,
-  ElEmpty,
-  ElInput,
-  ElInputNumber,
-  ElMessage,
-  ElMessageBox,
-  ElOption,
-  ElPagination,
-  ElSelect,
-  ElSkeleton,
-  ElTable,
-  ElTableColumn,
-  ElTag,
-} from 'element-plus'
+import { computed, onMounted, ref } from 'vue'
+import { toast } from 'vue-sonner'
 
+import AppAlert from '@/components/app/AppAlert.vue'
+import AppPagination from '@/components/app/AppPagination.vue'
+import AppSelect from '@/components/app/AppSelect.vue'
+import AppSkeletonRows from '@/components/app/AppSkeletonRows.vue'
+import StatusBadge from '@/components/app/StatusBadge.vue'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
+import { Button } from '@/components/ui/button'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '@/components/ui/empty'
+import { Input } from '@/components/ui/input'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table'
 import { apiErrorMessage } from '../../../api/errors'
 import type { PageResponse } from '../../../api/types'
 import { formatAmount, formatDateTime } from '../../../lib/format'
 import { getCategories, type CategoryResponse, type ProductSort } from '../../catalog/api'
-import { confirmThenRefresh } from '../actions'
 import { deactivateAdminProduct, getAdminProducts, updateAdminProductStock } from '../api'
 import type { AdminProductResponse } from '../types'
 
@@ -39,6 +56,7 @@ const stockProduct = ref<AdminProductResponse | null>(null)
 const stockQuantity = ref<number | undefined>()
 const updatingStock = ref(false)
 const deletingId = ref<number | null>(null)
+const deactivationProduct = ref<AdminProductResponse | null>(null)
 
 const sortOptions: Array<{ label: string; value: ProductSort }> = [
   { label: '最近建立', value: 'createdAt,desc' },
@@ -47,6 +65,28 @@ const sortOptions: Array<{ label: string; value: ProductSort }> = [
   { label: '名稱 Z–A', value: 'name,desc' },
   { label: '價格低至高', value: 'price,asc' },
   { label: '價格高至低', value: 'price,desc' },
+]
+
+const categoryValue = computed({
+  get: () => categoryId.value?.toString() ?? 'all',
+  set: (value: string) => {
+    categoryId.value = value === 'all' ? undefined : Number(value)
+  },
+})
+const activeValue = computed({
+  get: () => active.value === undefined ? 'all' : String(active.value),
+  set: (value: string) => {
+    active.value = value === 'all' ? undefined : value === 'true'
+  },
+})
+const categoryOptions = computed(() => [
+  { label: '全部分類', value: 'all' },
+  ...categories.value.map((category) => ({ label: category.name, value: String(category.id) })),
+])
+const activeOptions = [
+  { label: '全部狀態', value: 'all' },
+  { label: '啟用', value: 'true' },
+  { label: '停用', value: 'false' },
 ]
 
 async function loadCategories(): Promise<void> {
@@ -91,6 +131,12 @@ function openStockDialog(product: AdminProductResponse): void {
   stockQuantity.value = product.stock
 }
 
+function closeStockDialog(): void {
+  if (!updatingStock.value) {
+    stockProduct.value = null
+  }
+}
+
 async function setStock(): Promise<void> {
   if (!stockProduct.value || !Number.isSafeInteger(stockQuantity.value) || (stockQuantity.value ?? -1) < 0) return
   updatingStock.value = true
@@ -98,9 +144,9 @@ async function setStock(): Promise<void> {
     await updateAdminProductStock(stockProduct.value.id, stockQuantity.value!)
     await loadProducts()
     stockProduct.value = null
-    ElMessage.success('庫存已更新')
+    toast.success('庫存已更新')
   } catch (error) {
-    ElMessage.error(apiErrorMessage(error))
+    toast.error(apiErrorMessage(error))
   } finally {
     updatingStock.value = false
   }
@@ -109,20 +155,14 @@ async function setStock(): Promise<void> {
 async function deactivate(product: AdminProductResponse): Promise<void> {
   deletingId.value = product.id
   try {
-    const changed = await confirmThenRefresh(
-      () => ElMessageBox.confirm(
-        `確定停用「${product.name}」嗎？商品將從公開列表移除，歷史訂單不受影響。`,
-        '確認停用商品',
-        { confirmButtonText: '確認停用', cancelButtonText: '返回', type: 'warning' },
-      ),
-      () => deactivateAdminProduct(product.id),
-      loadProducts,
-    )
-    if (changed) ElMessage.success('商品已停用')
+    await deactivateAdminProduct(product.id)
+    await loadProducts()
+    toast.success('商品已停用')
   } catch (error) {
-    ElMessage.error(apiErrorMessage(error))
+    toast.error(apiErrorMessage(error))
   } finally {
     deletingId.value = null
+    deactivationProduct.value = null
   }
 }
 
@@ -142,91 +182,119 @@ onMounted(async () => {
     </div>
 
     <form class="filter-bar admin-product-filter" @submit.prevent="applyFilters">
-      <el-input v-model="search" clearable placeholder="搜尋商品名稱或描述" aria-label="搜尋商品" />
-      <el-select v-model="categoryId" clearable placeholder="全部分類" aria-label="商品分類">
-        <el-option v-for="category in categories" :key="category.id" :label="category.name" :value="category.id" />
-      </el-select>
-      <el-select v-model="active" clearable placeholder="全部狀態" aria-label="商品狀態">
-        <el-option label="啟用" :value="true" />
-        <el-option label="停用" :value="false" />
-      </el-select>
-      <el-select v-model="sort" aria-label="商品排序">
-        <el-option v-for="option in sortOptions" :key="option.value" :label="option.label" :value="option.value" />
-      </el-select>
-      <el-button type="primary" native-type="submit" :loading="loading" :disabled="loading">套用</el-button>
+      <Input v-model="search" placeholder="搜尋商品名稱或描述" aria-label="搜尋商品" />
+      <AppSelect v-model="categoryValue" label="商品分類" placeholder="全部分類" :options="categoryOptions" />
+      <AppSelect v-model="activeValue" label="商品狀態" placeholder="全部狀態" :options="activeOptions" />
+      <AppSelect v-model="sort" label="商品排序" placeholder="商品排序" :options="sortOptions" />
+      <Button type="submit" :disabled="loading">套用</Button>
     </form>
 
-    <el-alert v-if="message" :title="message" type="error" :closable="false" show-icon />
-    <el-skeleton v-if="loading" :rows="7" animated />
+    <AppAlert :message="message" />
+    <AppSkeletonRows v-if="loading" :rows="7" />
     <div v-else class="admin-product-table table-scroll">
-      <el-empty v-if="products?.content.length === 0" description="找不到符合條件的商品" />
-      <el-table v-else :data="products?.content ?? []">
-        <el-table-column prop="name" label="商品名稱" min-width="180" />
-        <el-table-column label="分類" min-width="120">
-          <template #default="scope">{{ (scope.row as AdminProductResponse).category.name }}</template>
-        </el-table-column>
-        <el-table-column label="價格" min-width="120">
-          <template #default="scope">{{ formatAmount((scope.row as AdminProductResponse).price) }}</template>
-        </el-table-column>
-        <el-table-column prop="stock" label="庫存" width="90" />
-        <el-table-column label="狀態" width="90">
-          <template #default="scope">
-            <el-tag :type="(scope.row as AdminProductResponse).active ? 'success' : 'info'">
-              {{ (scope.row as AdminProductResponse).active ? '啟用' : '停用' }}
-            </el-tag>
-          </template>
-        </el-table-column>
-        <el-table-column label="更新時間" min-width="170">
-          <template #default="scope">{{ formatDateTime((scope.row as AdminProductResponse).updatedAt) }}</template>
-        </el-table-column>
-        <el-table-column label="操作" min-width="240" fixed="right">
-          <template #default="scope">
-            <div class="admin-actions">
-              <RouterLink class="secondary-link" :to="`/admin/products/${(scope.row as AdminProductResponse).id}/edit`">編輯</RouterLink>
-              <el-button @click="openStockDialog(scope.row as AdminProductResponse)">設定庫存</el-button>
-              <el-button
-                v-if="(scope.row as AdminProductResponse).active"
-                type="danger"
-                plain
-                :loading="deletingId === (scope.row as AdminProductResponse).id"
-                :disabled="deletingId !== null"
-                @click="deactivate(scope.row as AdminProductResponse)"
-              >停用</el-button>
-            </div>
-          </template>
-        </el-table-column>
-      </el-table>
+      <Empty v-if="products?.content.length === 0">
+        <EmptyHeader>
+          <EmptyTitle>找不到符合條件的商品</EmptyTitle>
+          <EmptyDescription>試著調整搜尋、分類或商品狀態。</EmptyDescription>
+        </EmptyHeader>
+      </Empty>
+      <Table v-else>
+        <TableHeader>
+          <TableRow>
+            <TableHead>商品名稱</TableHead>
+            <TableHead>分類</TableHead>
+            <TableHead>價格</TableHead>
+            <TableHead>庫存</TableHead>
+            <TableHead>狀態</TableHead>
+            <TableHead>更新時間</TableHead>
+            <TableHead>操作</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          <TableRow v-for="product in products?.content ?? []" :key="product.id">
+            <TableCell class="font-medium">{{ product.name }}</TableCell>
+            <TableCell>{{ product.category.name }}</TableCell>
+            <TableCell>{{ formatAmount(product.price) }}</TableCell>
+            <TableCell>{{ product.stock }}</TableCell>
+            <TableCell>
+              <StatusBadge
+                :label="product.active ? '啟用' : '停用'"
+                :variant="product.active ? 'default' : 'secondary'"
+              />
+            </TableCell>
+            <TableCell>{{ formatDateTime(product.updatedAt) }}</TableCell>
+            <TableCell>
+              <div class="admin-actions">
+                <RouterLink class="secondary-link" :to="`/admin/products/${product.id}/edit`">編輯</RouterLink>
+                <Button variant="outline" @click="openStockDialog(product)">設定庫存</Button>
+                <Button
+                  v-if="product.active"
+                  variant="destructive"
+                  :disabled="deletingId !== null"
+                  @click="deactivationProduct = product"
+                >停用</Button>
+              </div>
+            </TableCell>
+          </TableRow>
+        </TableBody>
+      </Table>
     </div>
 
-    <el-pagination
+    <AppPagination
       v-if="products && products.totalElements > products.size"
-      class="pagination"
-      background
-      layout="prev, pager, next"
       :current-page="products.page + 1"
-      :page-size="products.size"
-      :total="products.totalElements"
-      @current-change="changePage"
+      :total-pages="products.totalPages"
+      @change="changePage"
     />
 
-    <el-dialog
-      :model-value="stockProduct !== null"
-      title="設定庫存"
-      width="min(420px, 90vw)"
-      @close="stockProduct = null"
+    <Dialog :open="stockProduct !== null" @update:open="(open) => { if (!open) closeStockDialog() }">
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>設定庫存</DialogTitle>
+          <DialogDescription v-if="stockProduct">
+            {{ stockProduct.name }}目前庫存：{{ stockProduct.stock }}
+          </DialogDescription>
+        </DialogHeader>
+        <input
+          v-model.number="stockQuantity"
+          class="native-input number-input"
+          type="number"
+          min="0"
+          max="2147483647"
+          step="1"
+        >
+        <p v-if="stockQuantity !== undefined">設定後庫存：{{ stockQuantity }}</p>
+        <DialogFooter>
+          <Button variant="outline" :disabled="updatingStock" @click="closeStockDialog">取消</Button>
+          <Button
+            :disabled="!Number.isSafeInteger(stockQuantity) || (stockQuantity ?? -1) < 0 || updatingStock"
+            @click="setStock"
+          >儲存庫存</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+
+    <AlertDialog
+      :open="deactivationProduct !== null"
+      @update:open="(open) => { if (!open) deactivationProduct = null }"
     >
-      <p v-if="stockProduct">{{ stockProduct.name }}目前庫存：{{ stockProduct.stock }}</p>
-      <el-input-number v-model="stockQuantity" :min="0" :max="2147483647" :precision="0" />
-      <p v-if="stockQuantity !== undefined">設定後庫存：{{ stockQuantity }}</p>
-      <template #footer>
-        <el-button :disabled="updatingStock" @click="stockProduct = null">取消</el-button>
-        <el-button
-          type="primary"
-          :loading="updatingStock"
-          :disabled="!Number.isSafeInteger(stockQuantity) || (stockQuantity ?? -1) < 0"
-          @click="setStock"
-        >儲存庫存</el-button>
-      </template>
-    </el-dialog>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>確認停用商品</AlertDialogTitle>
+          <AlertDialogDescription v-if="deactivationProduct">
+            確定停用「{{ deactivationProduct.name }}」嗎？商品將從公開列表移除，歷史訂單不受影響。
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel :disabled="deletingId !== null">返回</AlertDialogCancel>
+          <AlertDialogAction
+            :disabled="deletingId !== null || !deactivationProduct"
+            @click="deactivationProduct && deactivate(deactivationProduct)"
+          >
+            確認停用
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   </section>
 </template>

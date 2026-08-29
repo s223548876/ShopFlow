@@ -1,8 +1,12 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { ElAlert, ElButton, ElInputNumber, ElMessage, ElResult, ElSkeleton } from 'element-plus'
+import { toast } from 'vue-sonner'
 import { useRoute, useRouter } from 'vue-router'
 
+import AppAlert from '@/components/app/AppAlert.vue'
+import AppSkeletonRows from '@/components/app/AppSkeletonRows.vue'
+import { Button } from '@/components/ui/button'
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '@/components/ui/empty'
 import { apiErrorMessage, getApiError } from '../../../api/errors'
 import { addCartItem } from '../../cart/api'
 import { useCartBadgeStore } from '../../cart/store'
@@ -51,7 +55,7 @@ async function addToCart(): Promise<void> {
     return
   }
   if (auth.role !== 'CUSTOMER') {
-    ElMessage.error('沒有權限使用購物車')
+    toast.error('沒有權限使用購物車')
     return
   }
 
@@ -59,9 +63,9 @@ async function addToCart(): Promise<void> {
   try {
     await addCartItem({ productId: product.value.id, quantity: quantity.value })
     await cartBadge.refreshCartBadge().catch(() => undefined)
-    ElMessage.success('已加入購物車')
+    toast.success('已加入購物車')
   } catch (error) {
-    ElMessage.error(apiErrorMessage(error))
+    toast.error(apiErrorMessage(error))
   } finally {
     adding.value = false
   }
@@ -71,12 +75,16 @@ onMounted(loadProduct)
 </script>
 
 <template>
-  <el-result v-if="notFound" icon="warning" title="找不到商品" sub-title="商品不存在或已停止販售">
-    <template #extra><RouterLink class="secondary-link" to="/products">返回商品列表</RouterLink></template>
-  </el-result>
+  <Empty v-if="notFound">
+    <EmptyHeader>
+      <EmptyTitle>找不到商品</EmptyTitle>
+      <EmptyDescription>商品不存在或已停止販售</EmptyDescription>
+    </EmptyHeader>
+    <RouterLink class="secondary-link" to="/products">返回商品列表</RouterLink>
+  </Empty>
   <section v-else aria-labelledby="product-title">
-    <el-skeleton v-if="loading" :rows="6" animated />
-    <el-alert v-if="message" :title="message" type="error" :closable="false" show-icon />
+    <AppSkeletonRows v-if="loading" :rows="6" />
+    <AppAlert :message="message" />
     <article v-if="product" class="detail-card">
       <div>
         <p class="eyebrow">{{ product.category.name }}</p>
@@ -88,10 +96,15 @@ onMounted(loadProduct)
         <p :class="product.stock > 0 ? 'stock-ok' : 'stock-empty'">
           {{ product.stock > 0 ? `庫存 ${product.stock} 件` : '目前無庫存' }}
         </p>
-        <el-input-number v-model="quantity" :min="1" :max="maxQuantity" :disabled="product.stock === 0" />
-        <el-button type="primary" :loading="adding" :disabled="product.stock === 0" @click="addToCart">
-          加入購物車
-        </el-button>
+        <input
+          v-model.number="quantity"
+          class="native-input number-input"
+          type="number"
+          min="1"
+          :max="maxQuantity"
+          :disabled="product.stock === 0"
+        >
+        <Button :disabled="product.stock === 0 || adding" @click="addToCart">加入購物車</Button>
       </aside>
     </article>
   </section>

@@ -1,13 +1,26 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
-import { ElAlert, ElButton, ElMessage, ElResult, ElSkeleton, ElTag } from 'element-plus'
+import { toast } from 'vue-sonner'
 import { useRoute } from 'vue-router'
 
+import AppAlert from '@/components/app/AppAlert.vue'
+import AppSkeletonRows from '@/components/app/AppSkeletonRows.vue'
+import StatusBadge from '@/components/app/StatusBadge.vue'
+import { Button } from '@/components/ui/button'
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '@/components/ui/empty'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table'
 import { apiErrorMessage, getApiError } from '../../../api/errors'
 import { formatAmount, formatDateTime } from '../../../lib/format'
 import { refreshAfter } from '../actions'
 import { getOrder, payOrder } from '../api'
-import { canPayOrder, statusLabel, statusTagType } from '../status'
+import { canPayOrder, statusBadgeVariant, statusLabel } from '../status'
 import type { OrderResponse } from '../types'
 
 const route = useRoute()
@@ -43,9 +56,9 @@ async function pay(): Promise<void> {
   paying.value = true
   try {
     await refreshAfter(() => payOrder(orderId), loadOrder)
-    ElMessage.success('付款成功')
+    toast.success('付款成功')
   } catch (error) {
-    ElMessage.error(apiErrorMessage(error))
+    toast.error(apiErrorMessage(error))
   } finally {
     paying.value = false
   }
@@ -55,12 +68,16 @@ onMounted(loadOrder)
 </script>
 
 <template>
-  <el-result v-if="notFound" icon="warning" title="找不到訂單" sub-title="訂單不存在或不屬於目前使用者">
-    <template #extra><RouterLink class="secondary-link" to="/orders">返回訂單列表</RouterLink></template>
-  </el-result>
+  <Empty v-if="notFound">
+    <EmptyHeader>
+      <EmptyTitle>找不到訂單</EmptyTitle>
+      <EmptyDescription>訂單不存在或不屬於目前使用者</EmptyDescription>
+    </EmptyHeader>
+    <RouterLink class="secondary-link" to="/orders">返回訂單列表</RouterLink>
+  </Empty>
   <section v-else aria-labelledby="order-title">
-    <el-alert v-if="message" :title="message" type="error" :closable="false" show-icon />
-    <el-skeleton v-if="loading && !order" :rows="7" animated />
+    <AppAlert :message="message" />
+    <AppSkeletonRows v-if="loading && !order" :rows="7" />
     <article v-if="order" class="order-detail">
       <div class="order-detail-heading">
         <div>
@@ -69,33 +86,33 @@ onMounted(loadOrder)
           <p>建立時間：{{ formatDateTime(order.createdAt) }}</p>
           <p v-if="order.paidAt">付款時間：{{ formatDateTime(order.paidAt) }}</p>
         </div>
-        <el-tag :type="statusTagType(order.status)" size="large">{{ statusLabel(order.status) }}</el-tag>
+        <StatusBadge :label="statusLabel(order.status)" :variant="statusBadgeVariant(order.status)" />
       </div>
 
       <div class="table-scroll">
-        <table class="order-table">
-          <thead><tr><th>商品名稱</th><th>單價</th><th>數量</th><th>小計</th></tr></thead>
-          <tbody>
-            <tr v-for="item in order.items" :key="item.productId">
-              <td>{{ item.productName }}</td>
-              <td>{{ formatAmount(item.unitPrice) }}</td>
-              <td>{{ item.quantity }}</td>
-              <td>{{ formatAmount(item.subtotal) }}</td>
-            </tr>
-          </tbody>
-        </table>
+        <Table>
+          <TableHeader>
+            <TableRow><TableHead>商品名稱</TableHead><TableHead>單價</TableHead><TableHead>數量</TableHead><TableHead>小計</TableHead></TableRow>
+          </TableHeader>
+          <TableBody>
+            <TableRow v-for="item in order.items" :key="item.productId">
+              <TableCell>{{ item.productName }}</TableCell>
+              <TableCell>{{ formatAmount(item.unitPrice) }}</TableCell>
+              <TableCell>{{ item.quantity }}</TableCell>
+              <TableCell>{{ formatAmount(item.subtotal) }}</TableCell>
+            </TableRow>
+          </TableBody>
+        </Table>
       </div>
 
       <div class="order-total"><span>訂單總額</span><strong>{{ formatAmount(order.totalAmount) }}</strong></div>
       <div class="order-actions">
         <RouterLink class="secondary-link" to="/orders">返回訂單列表</RouterLink>
-        <el-button
+        <Button
           v-if="canPayOrder(order.status)"
-          type="primary"
-          :loading="paying"
           :disabled="loading"
           @click="pay"
-        >模擬付款</el-button>
+        >{{ paying ? '付款中' : '模擬付款' }}</Button>
       </div>
     </article>
   </section>
