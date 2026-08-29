@@ -1,12 +1,16 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
-import { ElAlert, ElEmpty, ElPagination, ElSkeleton, ElTag } from 'element-plus'
 
+import AppAlert from '@/components/app/AppAlert.vue'
+import AppPagination from '@/components/app/AppPagination.vue'
+import AppSkeletonRows from '@/components/app/AppSkeletonRows.vue'
+import StatusBadge from '@/components/app/StatusBadge.vue'
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '@/components/ui/empty'
 import { apiErrorMessage } from '../../../api/errors'
 import type { PageResponse } from '../../../api/types'
 import { formatAmount, formatDateTime } from '../../../lib/format'
 import { getOrders } from '../api'
-import { statusLabel, statusTagType } from '../status'
+import { statusBadgeVariant, statusLabel } from '../status'
 import type { OrderSummaryResponse } from '../types'
 
 const orders = ref<PageResponse<OrderSummaryResponse> | null>(null)
@@ -44,10 +48,15 @@ onMounted(loadOrders)
       <p v-if="orders">共 {{ orders.totalElements }} 筆訂單</p>
     </div>
 
-    <el-alert v-if="message" :title="message" type="error" :closable="false" show-icon />
-    <el-skeleton v-if="loading" :rows="6" animated />
+    <AppAlert :message="message" />
+    <AppSkeletonRows v-if="loading" :rows="6" />
     <div v-else class="order-list">
-      <el-empty v-if="orders?.content.length === 0" description="目前沒有訂單" />
+      <Empty v-if="orders?.content.length === 0">
+        <EmptyHeader>
+          <EmptyTitle>目前沒有訂單</EmptyTitle>
+          <EmptyDescription>建立訂單後會出現在這裡。</EmptyDescription>
+        </EmptyHeader>
+      </Empty>
       <RouterLink
         v-for="order in orders?.content ?? []"
         :key="order.id"
@@ -58,21 +67,17 @@ onMounted(loadOrders)
           <strong>訂單 #{{ order.id }}</strong>
           <p>{{ formatDateTime(order.createdAt) }}</p>
         </div>
-        <el-tag :type="statusTagType(order.status)">{{ statusLabel(order.status) }}</el-tag>
+        <StatusBadge :label="statusLabel(order.status)" :variant="statusBadgeVariant(order.status)" />
         <span>共 {{ order.itemCount }} 件</span>
         <strong>{{ formatAmount(order.totalAmount) }}</strong>
       </RouterLink>
     </div>
 
-    <el-pagination
+    <AppPagination
       v-if="orders && orders.totalElements > orders.size"
-      class="pagination"
-      background
-      layout="prev, pager, next"
       :current-page="orders.page + 1"
-      :page-size="orders.size"
-      :total="orders.totalElements"
-      @current-change="changePage"
+      :total-pages="orders.totalPages"
+      @change="changePage"
     />
   </section>
 </template>

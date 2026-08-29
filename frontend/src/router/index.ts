@@ -1,5 +1,5 @@
 import { createRouter, createWebHistory } from 'vue-router'
-import { ElMessage } from 'element-plus'
+import { toast } from 'vue-sonner'
 
 import { useAuthStore } from '../features/auth/store'
 import HomeView from '../views/HomeView.vue'
@@ -97,7 +97,7 @@ router.beforeEach((to) => {
     return { name: 'login', query: { redirect: to.fullPath } }
   }
   if (access === 'forbidden') {
-    ElMessage.error(to.name === 'cart' ? '沒有權限使用購物車' : '沒有權限使用此頁面')
+    toast.error(to.name === 'cart' ? '沒有權限使用購物車' : '沒有權限使用此頁面')
     return { name: 'home' }
   }
   return true

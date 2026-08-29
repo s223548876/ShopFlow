@@ -1,12 +1,18 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
-import { ElAlert, ElButton, ElEmpty, ElOption, ElPagination, ElSelect, ElSkeleton, ElTag } from 'element-plus'
 
+import AppAlert from '@/components/app/AppAlert.vue'
+import AppPagination from '@/components/app/AppPagination.vue'
+import AppSelect from '@/components/app/AppSelect.vue'
+import AppSkeletonRows from '@/components/app/AppSkeletonRows.vue'
+import StatusBadge from '@/components/app/StatusBadge.vue'
+import { Button } from '@/components/ui/button'
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '@/components/ui/empty'
 import { apiErrorMessage } from '../../../api/errors'
 import type { PageResponse } from '../../../api/types'
 import { formatAmount, formatDateTime } from '../../../lib/format'
 import { getAdminOrders } from '../api'
-import { ORDER_STATUSES, statusLabel, statusTagType } from '../status'
+import { ORDER_STATUSES, statusBadgeVariant, statusLabel } from '../status'
 import type { OrderSort, OrderStatus, OrderSummaryResponse } from '../types'
 
 const orders = ref<PageResponse<OrderSummaryResponse> | null>(null)
@@ -15,6 +21,14 @@ const sort = ref<OrderSort>('createdAt,desc')
 const page = ref(0)
 const loading = ref(false)
 const message = ref('')
+const statusOptions = [
+  { label: '全部狀態', value: 'all' },
+  ...ORDER_STATUSES.map((value) => ({ label: statusLabel(value), value })),
+]
+const sortOptions = [
+  { label: '最新建立', value: 'createdAt,desc' },
+  { label: '最早建立', value: 'createdAt,asc' },
+]
 
 async function loadOrders(): Promise<void> {
   loading.value = true
@@ -52,20 +66,26 @@ onMounted(loadOrders)
     </div>
 
     <form class="filter-bar order-filter" @submit.prevent="applyFilters">
-      <el-select v-model="status" clearable placeholder="全部狀態" aria-label="訂單狀態">
-        <el-option v-for="value in ORDER_STATUSES" :key="value" :label="statusLabel(value)" :value="value" />
-      </el-select>
-      <el-select v-model="sort" aria-label="建立時間排序">
-        <el-option label="最新建立" value="createdAt,desc" />
-        <el-option label="最早建立" value="createdAt,asc" />
-      </el-select>
-      <el-button type="primary" native-type="submit">套用</el-button>
+      <AppSelect
+        :model-value="status || 'all'"
+        label="訂單狀態"
+        placeholder="全部狀態"
+        :options="statusOptions"
+        @update:model-value="status = $event === 'all' ? '' : $event as OrderStatus"
+      />
+      <AppSelect v-model="sort" label="建立時間排序" placeholder="建立時間排序" :options="sortOptions" />
+      <Button type="submit">套用</Button>
     </form>
 
-    <el-alert v-if="message" :title="message" type="error" :closable="false" show-icon />
-    <el-skeleton v-if="loading" :rows="6" animated />
+    <AppAlert :message="message" />
+    <AppSkeletonRows v-if="loading" :rows="6" />
     <div v-else class="order-list">
-      <el-empty v-if="orders?.content.length === 0" description="找不到符合條件的訂單" />
+      <Empty v-if="orders?.content.length === 0">
+        <EmptyHeader>
+          <EmptyTitle>找不到符合條件的訂單</EmptyTitle>
+          <EmptyDescription>試著調整訂單狀態或排序。</EmptyDescription>
+        </EmptyHeader>
+      </Empty>
       <RouterLink
         v-for="order in orders?.content ?? []"
         :key="order.id"
@@ -76,21 +96,17 @@ onMounted(loadOrders)
           <strong>訂單 #{{ order.id }}</strong>
           <p>{{ formatDateTime(order.createdAt) }}</p>
         </div>
-        <el-tag :type="statusTagType(order.status)">{{ statusLabel(order.status) }}</el-tag>
+        <StatusBadge :label="statusLabel(order.status)" :variant="statusBadgeVariant(order.status)" />
         <span>共 {{ order.itemCount }} 件</span>
         <strong>{{ formatAmount(order.totalAmount) }}</strong>
       </RouterLink>
     </div>
 
-    <el-pagination
+    <AppPagination
       v-if="orders && orders.totalElements > orders.size"
-      class="pagination"
-      background
-      layout="prev, pager, next"
       :current-page="orders.page + 1"
-      :page-size="orders.size"
-      :total="orders.totalElements"
-      @current-change="changePage"
+      :total-pages="orders.totalPages"
+      @change="changePage"
     />
   </section>
 </template>

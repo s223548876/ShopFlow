@@ -1,8 +1,13 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
-import { ElButton, ElEmpty, ElInputNumber, ElMessage, ElSkeleton, ElTag, ElAlert } from 'element-plus'
+import { toast } from 'vue-sonner'
 import { useRouter } from 'vue-router'
 
+import AppAlert from '@/components/app/AppAlert.vue'
+import AppSkeletonRows from '@/components/app/AppSkeletonRows.vue'
+import StatusBadge from '@/components/app/StatusBadge.vue'
+import { Button } from '@/components/ui/button'
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '@/components/ui/empty'
 import { apiErrorMessage, getApiError } from '../../../api/errors'
 import { formatAmount } from '../../../lib/format'
 import { checkoutAndNavigate } from '../../orders/actions'
@@ -42,16 +47,16 @@ async function loadCart(): Promise<void> {
 async function update(item: CartItemResponse): Promise<void> {
   const quantity = quantities.value[item.id]
   if (!Number.isInteger(quantity) || quantity < 1 || quantity > 999) {
-    ElMessage.error('數量必須介於 1 到 999')
+    toast.error('數量必須介於 1 到 999')
     return
   }
   pendingItemId.value = item.id
   try {
     await updateCartItem(item.id, { quantity })
     await loadCart()
-    ElMessage.success('數量已更新')
+    toast.success('數量已更新')
   } catch (error) {
-    ElMessage.error(apiErrorMessage(error))
+    toast.error(apiErrorMessage(error))
     if (getApiError(error)?.code === 'CART_ITEM_NOT_FOUND') {
       await loadCart()
     }
@@ -65,9 +70,9 @@ async function remove(itemId: number): Promise<void> {
   try {
     await deleteCartItem(itemId)
     await loadCart()
-    ElMessage.success('商品已移除')
+    toast.success('商品已移除')
   } catch (error) {
-    ElMessage.error(apiErrorMessage(error))
+    toast.error(apiErrorMessage(error))
     if (getApiError(error)?.code === 'CART_ITEM_NOT_FOUND') {
       await loadCart()
     }
@@ -89,9 +94,9 @@ async function checkout(): Promise<void> {
       loadCart,
       (orderId) => router.push({ name: 'order-detail', params: { id: orderId } }),
     )
-    ElMessage.success('訂單建立成功')
+    toast.success('訂單建立成功')
   } catch (error) {
-    ElMessage.error(apiErrorMessage(error))
+    toast.error(apiErrorMessage(error))
   } finally {
     checkoutLoading.value = false
   }
@@ -108,43 +113,46 @@ onMounted(loadCart)
         <h1 id="cart-title">購物車</h1>
       </div>
     </div>
-    <el-alert v-if="message" :title="message" type="error" :closable="false" show-icon />
-    <el-skeleton v-if="loading" :rows="6" animated />
+    <AppAlert :message="message" />
+    <AppSkeletonRows v-if="loading" :rows="6" />
     <div v-else class="cart-card">
-      <el-empty v-if="cart?.items.length === 0" description="購物車目前是空的">
+      <Empty v-if="cart?.items.length === 0">
+        <EmptyHeader>
+          <EmptyTitle>購物車目前是空的</EmptyTitle>
+          <EmptyDescription>挑選商品後即可在這裡確認數量與預估總額。</EmptyDescription>
+        </EmptyHeader>
         <RouterLink class="secondary-link" to="/products">前往選購商品</RouterLink>
-      </el-empty>
+      </Empty>
       <article v-for="item in cart?.items ?? []" :key="item.id" class="cart-row">
         <div class="cart-product">
           <RouterLink :to="`/products/${item.productId}`">{{ item.productName }}</RouterLink>
           <p>目前單價：{{ formatAmount(item.currentUnitPrice) }}</p>
-          <el-tag v-if="!item.available" type="danger">目前無法購買</el-tag>
+          <StatusBadge v-if="!item.available" label="目前無法購買" variant="destructive" />
         </div>
         <div class="cart-actions">
-          <el-input-number
-            v-model="quantities[item.id]"
+          <input
+            v-model.number="quantities[item.id]"
+            class="native-input number-input"
+            type="number"
             :min="1"
             :max="999"
             :disabled="!item.available || pendingItemId === item.id"
-          />
-          <el-button
-            :loading="pendingItemId === item.id"
+          >
+          <Button
             :disabled="!item.available"
             @click="update(item)"
-          >更新</el-button>
-          <el-button type="danger" plain :disabled="pendingItemId === item.id" @click="remove(item.id)">刪除</el-button>
+          >更新</Button>
+          <Button variant="destructive" :disabled="pendingItemId === item.id" @click="remove(item.id)">刪除</Button>
         </div>
         <strong class="subtotal">小計 {{ formatAmount(item.subtotal) }}</strong>
       </article>
       <div v-if="cart?.items.length" class="cart-total">
         <span>預估總額</span>
         <strong>{{ formatAmount(cart.estimatedTotal) }}</strong>
-        <el-button
-          type="primary"
-          :loading="checkoutLoading"
+        <Button
           :disabled="pendingItemId !== null"
           @click="checkout"
-        >建立訂單</el-button>
+        >{{ checkoutLoading ? '建立中' : '建立訂單' }}</Button>
       </div>
     </div>
     <p class="estimate-note">購物車金額僅供估算；建立訂單時由後端重新確認價格與庫存。</p>

@@ -82,7 +82,7 @@ describe('cart badge navigation', () => {
     const { root, router } = await mountApp()
     await settle()
 
-    expect(root.querySelector('.el-badge__content')?.textContent).toBe('5')
+    expect(root.querySelector('[data-testid="cart-badge-count"]')?.textContent).toBe('5')
     const cartLink = root.querySelector<HTMLAnchorElement>('a[href="/cart"]')
     expect(cartLink).not.toBeNull()
     cartLink?.click()
@@ -95,7 +95,7 @@ describe('cart badge navigation', () => {
     const { root } = await mountApp()
     await settle()
 
-    expect(root.querySelector('.el-badge__content')?.textContent).toBe('105')
+    expect(root.querySelector('[data-testid="cart-badge-count"]')?.textContent).toBe('105')
     expect(root.querySelector('a[href="/cart"]')?.getAttribute('aria-label')).toBe('購物車，目前共 105 件商品')
   })
 
@@ -106,7 +106,7 @@ describe('cart badge navigation', () => {
     await settle()
 
     expect(root.querySelector('a[href="/cart"]')).not.toBeNull()
-    expect(root.querySelector('.el-badge__content')).toBeNull()
+    expect(root.querySelector('[data-testid="cart-badge-count"]')).toBeNull()
   })
 
   it.each(['ADMIN', null] as const)('does not load or display cart for %s', async (role) => {
@@ -116,7 +116,7 @@ describe('cart badge navigation', () => {
 
     expect(getCart).not.toHaveBeenCalled()
     expect(root.querySelector('a[href="/cart"]')).toBeNull()
-    expect(root.querySelector('.el-badge__content')).toBeNull()
+    expect(root.querySelector('[data-testid="cart-badge-count"]')).toBeNull()
   })
 
   it('loads the badge after customer login without blocking navigation', async () => {
@@ -132,7 +132,7 @@ describe('cart badge navigation', () => {
     await settle()
 
     expect(getCart).toHaveBeenCalledOnce()
-    expect(root.querySelector('.el-badge__content')?.textContent).toBe('2')
+    expect(root.querySelector('[data-testid="cart-badge-count"]')?.textContent).toBe('2')
   })
 
   it('replaces the badge when a different customer token is set', async () => {
@@ -150,7 +150,7 @@ describe('cart badge navigation', () => {
     await vi.waitFor(() => expect(getCart).toHaveBeenCalledTimes(2))
     await nextTick()
 
-    expect(root.querySelector('.el-badge__content')?.textContent).toBe('1')
+    expect(root.querySelector('[data-testid="cart-badge-count"]')?.textContent).toBe('1')
   })
 
   it('clears the badge when the auth session is cleared by logout or a 401 hook', async () => {
@@ -163,6 +163,6 @@ describe('cart badge navigation', () => {
     await nextTick()
 
     expect(useCartBadgeStore(pinia).itemCount).toBe(0)
-    expect(root.querySelector('.el-badge__content')).toBeNull()
+    expect(root.querySelector('[data-testid="cart-badge-count"]')).toBeNull()
   })
 })

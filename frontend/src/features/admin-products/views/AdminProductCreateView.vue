@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
-import { ElAlert, ElMessage } from 'element-plus'
+import { toast } from 'vue-sonner'
 import { useRouter } from 'vue-router'
 
+import AppAlert from '@/components/app/AppAlert.vue'
 import { apiErrorMessage, fieldErrors } from '../../../api/errors'
 import { getCategories, type CategoryResponse } from '../../catalog/api'
 import { createAndNavigate } from '../actions'
@@ -42,7 +43,7 @@ async function submit(): Promise<void> {
       () => createAdminProduct(createRequest(form.value)),
       () => router.push({ name: 'admin-products' }),
     )
-    ElMessage.success('商品已建立')
+    toast.success('商品已建立')
   } catch (error) {
     errors.value = fieldErrors(error)
     message.value = apiErrorMessage(error)
@@ -58,7 +59,7 @@ onMounted(loadCategories)
   <section class="form-card product-form-card" aria-labelledby="create-product-title">
     <p class="eyebrow">Admin products</p>
     <h1 id="create-product-title">新增商品</h1>
-    <el-alert v-if="message" :title="message" type="error" :closable="false" show-icon />
+    <AppAlert :message="message" />
     <ProductForm
       v-model="form"
       :categories="categories"

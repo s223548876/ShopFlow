@@ -27,7 +27,7 @@ const nextStatuses: Record<OrderStatus, readonly OrderStatus[]> = {
   CANCELLED: [],
 }
 
-export type OrderTagType = 'primary' | 'success' | 'warning' | 'info' | 'danger'
+export type OrderBadgeVariant = 'default' | 'secondary' | 'outline' | 'destructive'
 
 export function isOrderStatus(value: unknown): value is OrderStatus {
   return typeof value === 'string' && ORDER_STATUSES.some((status) => status === value)
@@ -37,11 +37,11 @@ export function statusLabel(status: OrderStatus): string {
   return labels[status]
 }
 
-export function statusTagType(status: OrderStatus): OrderTagType {
-  if (status === 'PENDING_PAYMENT') return 'warning'
-  if (status === 'CANCELLED') return 'danger'
-  if (status === 'COMPLETED' || status === 'PAID') return 'success'
-  return 'primary'
+export function statusBadgeVariant(status: OrderStatus): OrderBadgeVariant {
+  if (status === 'CANCELLED') return 'destructive'
+  if (status === 'COMPLETED') return 'secondary'
+  if (status === 'PENDING_PAYMENT') return 'outline'
+  return 'default'
 }
 
 export function canPayOrder(status: OrderStatus): boolean {
